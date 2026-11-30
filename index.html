@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>리퀴드 글래스 가독성 실험</title>
+<meta name="robots" content="noindex">
+<meta property="og:type" content="website">
+<meta property="og:title" content="리퀴드 글래스 가독성 실험 · 약 13분">
+<meta property="og:description" content="스마트폰으로 참여하는 화면 가독성 실험입니다. 설치 없이 링크만 열면 됩니다.">
+<meta name="theme-color" content="#f2f2f7">
+<style>
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#f2f2f7;
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;color:#1c1c1e;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;
+    -webkit-text-size-adjust:100%}
+  body{position:fixed;inset:0}
+  button{font-family:inherit;touch-action:manipulation}
+
+  /* ---------- 자극 화면 ---------- */
+  #stage{position:fixed;left:0;top:0;overflow:hidden;background:rgb(182,182,186);color:#fff}
+  #bg{position:absolute;left:0;top:0;image-rendering:pixelated;pointer-events:none}
+  #topbar{position:absolute;z-index:5;left:0;top:0;right:0;display:flex;align-items:center;justify-content:center;gap:10px;background:#2c2c2e;color:#fff;font-size:17px;font-weight:600;box-sizing:border-box}
+  #topbar .lbl{font-weight:500;color:#d1d1d6;font-size:15px}
+  #topbar .tg{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+  #bottom{position:absolute;z-index:5;left:0;right:0;bottom:0;background:#2c2c2e;color:#fff;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:6px 14px}
+  #bottom .cs{height:50px;border:0;border-radius:14px;background:#e5e5ea;color:#1c1c1e;font-size:17px;font-weight:600;width:100%}
+  #bottom .cs:active{background:#c7c7cc}
+  #bottom .rq{font-size:15px;font-weight:600;text-align:center;margin-bottom:6px}
+  #bottom .sc{display:flex;gap:5px}
+  #bottom .sc button{flex:1;min-width:0;height:46px;border:0;border-radius:10px;background:#e5e5ea;color:#1c1c1e;font-size:17px;font-weight:600;padding:0}
+  #bottom .sc button:active{background:#8e8e93}
+  #bottom .ends{display:flex;justify-content:space-between;font-size:12px;color:#d1d1d6;margin-top:4px}
+  .gl{position:absolute;overflow:hidden}
+  .gl canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+  .gl .tn{position:absolute;inset:0}
+  .gl .bd{position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.4);pointer-events:none}
+  .gl .n{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:500;font-variant-numeric:tabular-nums;pointer-events:none}
+
+  /* ---------- 안내 화면 ---------- */
+  #ui{position:fixed;inset:0;display:none;overflow-y:auto;overscroll-behavior:contain;background:#f2f2f7;z-index:10;-webkit-overflow-scrolling:touch}
+  #ui.ready{background:rgb(182,182,186)}
+  #ui .in{max-width:420px;margin:0 auto;padding:24px 20px;min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:14px}
+  #ui h1{font-size:24px;margin:0 0 4px;line-height:1.3}
+  #ui h2{font-size:21px;margin:0;line-height:1.35}
+  #ui p{margin:0;font-size:16px;line-height:1.6;color:#3a3a3c}
+  #ui p.sub{font-size:14px;color:#6c6c70}
+  #ui ul{margin:0;padding-left:20px;font-size:15px;line-height:1.7;color:#3a3a3c}
+  .btn{display:block;width:100%;min-height:52px;padding:12px 16px;border:0;border-radius:14px;background:#1c1c1e;color:#fff;font-size:17px;font-weight:600;box-sizing:border-box}
+  .btn:active{opacity:.8}
+  .btn.sec{background:#fff;color:#1c1c1e;border:1px solid #d1d1d6}
+  .btn.sec:active{background:#e5e5ea}
+  .btn[disabled]{opacity:.35}
+  .opts{display:flex;flex-direction:column;gap:10px}
+  .row2{display:flex;gap:10px}.row2 .btn{flex:1}
+  .chk{display:flex;gap:12px;align-items:center;background:#fff;border-radius:12px;padding:12px 14px;font-size:16px;line-height:1.45;min-height:44px;box-sizing:border-box}
+  .chk input{width:24px;height:24px;flex:none}
+  .prog{height:10px;border-radius:5px;background:#d1d1d6;overflow:hidden}
+  .prog i{display:block;height:100%;width:0;background:#1c1c1e;transition:width .1s}
+  .big{font-size:34px;font-weight:700;text-align:center;line-height:1.3}
+  .big b{font-variant-numeric:tabular-nums}
+  .cnt{text-align:center;font-size:15px;color:#3a3a3c}
+  .fb{font-size:40px;font-weight:700;text-align:center}
+  .warn{background:#fff3cd;color:#664d03;border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.5}
+  .scale{display:flex;gap:6px}.scale .btn{padding:0;min-height:52px}
+
+  #land{position:fixed;inset:0;z-index:50;background:#1c1c1e;color:#fff;display:none;align-items:center;justify-content:center;text-align:center;font-size:20px;line-height:1.6;padding:24px}
+
+  /* ---------- 디버그 ---------- */
+  #dbgBtn{position:fixed;right:6px;top:6px;z-index:60;font-size:12px;padding:4px 8px;border-radius:8px;border:1px solid #888;background:#fff;color:#000;opacity:.85;display:none}
+  #dbg{position:fixed;left:0;right:0;bottom:0;max-height:48vh;overflow:auto;z-index:55;background:rgba(255,255,255,.96);color:#000;font-size:12px;padding:8px 10px;display:none;border-top:1px solid #999;user-select:text;-webkit-user-select:text}
+  #dbg .bar{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin:0 0 5px}
+  #dbg .bar>span{min-width:62px;color:#555}
+  #dbg button{padding:4px 9px;font-size:12px;border:1px solid #888;border-radius:7px;background:#fff;color:#000}
+  #dbg button.on{background:#ccc}
+  #dbg .st{line-height:1.5;color:#333}
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <canvas id="bg"></canvas>
+  <div id="topbar"></div>
+  <div id="bottom"></div>
+</div>
+<div id="ui"></div>
+<div id="land">화면을 세로로 돌려 주세요.<br>(가로 화면에서는 실험을 진행할 수 없어요)</div>
+<button id="dbgBtn">DBG</button>
+<div id="dbg"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   리퀴드 글래스 가독성 실험 (온라인 배포판) — index.html 한 파일로 동작
+   파일럿 후 조정할 값은 모두 아래 상수.
+   ===================================================================== */
+const APPS_SCRIPT_URL = '';   // 배포 후 Apps Script 웹 앱 URL을 여기에 입력 (README 참고)
+const CONTACT_TEXT = '(팀 연락처를 index.html 상단 CONTACT_TEXT에 입력하세요: 예) 카카오톡 오픈채팅 링크 / 이메일)';
+const OPACITIES = [0.5, 0.25, 0.1];
+const BAND_PT = 30;              // 굴절 띠 폭
+const MAXD_PT = 10;              // 굴절 최대 이동량(테두리)
+const BLOCK_PT = [40, 10];       // 중복잡, 고복잡 블록 한 변
+const BASE_RGB = [182, 182, 186];
+const RMS_TARGET = 0.22;
+const TRIALS_PER_CONDITION = 4;
+const INCLUDE_SOLID = true;
+const TIMEOUT_MS = 10000;
+const DIGIT_PT = 29, TILE_PT = 78;
+const ACCURACY_CUTOFF = 0.8;     // 분석 제외 기준(정답률). 페이지 동작에는 쓰이지 않고 README/분석용 기록.
+const PRACTICE_N = 6;
+const BREAK_EVERY = 20;
+const GAP_X = 9, GAP_Y = 12;
+const TOP_H = 52, BOTTOM_H = 108;
+const GLASS = [72, 72, 74];      // #48484A
+const PALHEX = ['#e9dcc6','#a9c6de','#d99c8b','#8fb38c','#5f7189','#efe3a6','#b59bc6','#7f8c98'];
+const STORE_KEY = 'lgx_state_v1';
+
+const $ = s => document.querySelector(s);
+const params = new URLSearchParams(location.search);
+const DEBUG = params.get('debug') === '1';
+
+/* ---------------- 조건표 ---------------- */
+const CONDS = [];
+(() => {
+  let id = 1;
+  [['mid40', 0], ['high10', 1]].forEach(([bg, j]) => OPACITIES.forEach(op => [0, 1].forEach(rf => CONDS.push({ id: id++, op, rf, bg, j, main: 1 }))));
+  if (INCLUDE_SOLID) OPACITIES.forEach(op => CONDS.push({ id: id++, op, rf: null, bg: 'solid', j: -1, main: 0 }));
+})();
+const fmtOp = o => o.toFixed(2);
+
+/* ---------------- 난수 ---------------- */
+function xmur3(str){ let h = 1779033703 ^ str.length; for (let i = 0; i < str.length; i++){ h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; } return function(){ h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return (h ^= h >>> 16) >>> 0; }; }
+function mulberry32(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const rngFor = pid => mulberry32(xmur3(pid)());
+// 배경용 (시안과 같은 시드·같은 생성기. 작은 시드의 초기 편향을 없애려고 20회 버리고 시작)
+function rnd(s){ const f = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; for (let i = 0; i < 20; i++) f(); return f; }
+function shuffle(a, r){ for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+/* ---------------- 기하 (pt = CSS px) ---------------- */
+const W0 = window.innerWidth, H0 = window.innerHeight;
+const DPR = window.devicePixelRatio || 1;
+const Wd = Math.round(W0 * DPR), Hd = Math.round(H0 * DPR);
+const SX = Wd / W0, SY = Hd / H0;
+const BOARD_W = 4 * TILE_PT + 3 * GAP_X, BOARD_H = 4 * TILE_PT + 3 * GAP_Y;
+const boardX = Math.round((W0 - BOARD_W) / 2);
+const boardY = TOP_H + Math.max(0, Math.floor((H0 - TOP_H - BOTTOM_H - BOARD_H) / 2));
+const TW = Math.round(TILE_PT * DPR);      // 타일 한 변 (기기 픽셀)
+const tilePos = [];                         // 타일별 기기 픽셀 위치
+for (let i = 0; i < 16; i++){
+  const r = Math.floor(i / 4), c = i % 4;
+  const left = boardX + c * (TILE_PT + GAP_X), top = boardY + r * (TILE_PT + GAP_Y);
+  tilePos.push({ ox: Math.round(left * SX), oy: Math.round(top * SY) });
+}
+
+/* ---------------- 배경 생성 ---------------- */
+const LUT = new Float32Array(256);
+for (let i = 0; i < 256; i++){ const c = i / 255; LUT[i] = c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); }
+const PAL = PALHEX.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
+const pm = [0, 1, 2].map(c => PAL.reduce((s, p) => s + p[c], 0) / PAL.length);
+const DEV = PAL.map(p => p.map((v, c) => v - pm[c]));
+const lum = rgb => .2126 * LUT[rgb[0]] + .7152 * LUT[rgb[1]] + .0722 * LUT[rgb[2]];
+
+function makePatternBg(j, i){
+  const seed = 11 + i * 7 + j * 101;
+  const b = BLOCK_PT[j] * DPR, nx = Math.ceil(Wd / b), ny = Math.ceil(Hd / b);
+  const r = rnd(seed);
+  const idx = new Uint8Array(nx * ny);
+  for (let k = 0; k < idx.length; k++) idx[k] = k % PAL.length;
+  for (let k = idx.length - 1; k > 0; k--){ const m = Math.floor(r() * (k + 1)); const t = idx[k]; idx[k] = idx[m]; idx[m] = t; }
+  const colBlock = new Int32Array(Wd), rowBlock = new Int32Array(Hd), colCnt = new Int32Array(nx), rowCnt = new Int32Array(ny);
+  for (let x = 0; x < Wd; x++){ const k = Math.floor(x / b); colBlock[x] = k; colCnt[k]++; }
+  for (let y = 0; y < Hd; y++){ const k = Math.floor(y / b); rowBlock[y] = k; rowCnt[k]++; }
+  const cnt = new Float64Array(PAL.length);
+  for (let by = 0; by < ny; by++) for (let bx = 0; bx < nx; bx++) cnt[idx[by * nx + bx]] += colCnt[bx] * rowCnt[by];
+  const N = Wd * Hd;
+  const colorsFor = k => {
+    const sh = [0, 0, 0];
+    for (let c = 0; c < 3; c++){ let s = 0; for (let p = 0; p < PAL.length; p++) s += cnt[p] * DEV[p][c]; sh[c] = -k * s / N; }
+    return DEV.map(d => d.map((v, c) => Math.min(255, Math.max(0, Math.round(BASE_RGB[c] + k * v + sh[c])))));
+  };
+  const rmsOf = cols => { let s = 0, s2 = 0; for (let p = 0; p < cols.length; p++){ const L = lum(cols[p]); s += cnt[p] * L; s2 += cnt[p] * L * L; } const m = s / N; return Math.sqrt(Math.max(0, s2 / N - m * m)) / m; };
+  let lo = 0, hi = 4;
+  for (let it = 0; it < 40; it++){ const mid = (lo + hi) / 2; if (rmsOf(colorsFor(mid)) < RMS_TARGET) lo = mid; else hi = mid; }
+  const colors = colorsFor((lo + hi) / 2);
+  // 색별 사각형 목록 (그리기용)
+  const rects = PAL.map(() => []);
+  for (let by = 0; by < ny; by++){ const y0 = Math.ceil(by * b), y1 = Math.min(Hd, Math.ceil((by + 1) * b));
+    for (let bx = 0; bx < nx; bx++){ const x0 = Math.ceil(bx * b), x1 = Math.min(Wd, Math.ceil((bx + 1) * b)); rects[idx[by * nx + bx]].push(x0, y0, x1 - x0, y1 - y0); } }
+  const packed = colors.map(c => (255 << 24 | c[2] << 16 | c[1] << 8 | c[0]) >>> 0);
+  return { solid: false, j, i, idx, nx, colBlock, rowBlock, colors, packed, rects, tiles: null };
+}
+function makeSolidBg(){ return { solid: true, colors: [BASE_RGB.slice()], packed: [(255 << 24 | BASE_RGB[2] << 16 | BASE_RGB[1] << 8 | BASE_RGB[0]) >>> 0] }; }
+
+function drawBg(bg, ctx){
+  if (bg.solid){ ctx.fillStyle = 'rgb(' + BASE_RGB.join(',') + ')'; ctx.fillRect(0, 0, Wd, Hd); return; }
+  for (let p = 0; p < bg.rects.length; p++){
+    const c = bg.colors[p]; ctx.fillStyle = 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')';
+    const a = bg.rects[p]; for (let k = 0; k < a.length; k += 4) ctx.fillRect(a[k], a[k + 1], a[k + 2], a[k + 3]);
+  }
+}
+// 렌더된 배경을 읽어 평균 RGB, RMS 대비, 흰 글씨 평균 대비를 계산 (디버그·검증용)
+function measure(bg){
+  if (bg.stat) return bg.stat;
+  const cv = document.createElement('canvas'); cv.width = Wd; cv.height = Hd;
+  const c = cv.getContext('2d', { willReadFrequently: true }); drawBg(bg, c);
+  const d = c.getImageData(0, 0, Wd, Hd).data, n = Wd * Hd; let s = 0, s2 = 0; const mu = [0, 0, 0];
+  for (let i = 0; i < n; i++){ const L = .2126 * LUT[d[i*4]] + .7152 * LUT[d[i*4+1]] + .0722 * LUT[d[i*4+2]]; s += L; s2 += L * L; mu[0] += d[i*4]; mu[1] += d[i*4+1]; mu[2] += d[i*4+2]; }
+  const m = s / n;
+  return bg.stat = { rgb: mu.map(v => v / n), rms: Math.sqrt(Math.max(0, s2 / n - m * m)) / m, whiteContrast: 1.05 / (m + .05) };
+}
+
+/* ---------------- 굴절 ---------------- */
+// 타일 안 각 픽셀의 이동량 (모든 타일·배경에 공통이라 한 번만 계산)
+function computeDisp(w){
+  const B = BAND_PT * DPR, M = MAXD_PT * DPR, rr = Math.min(0.24 * w, w / 2), c = w / 2;
+  const ddx = new Int16Array(w * w), ddy = new Int16Array(w * w);
+  for (let y = 0; y < w; y++) for (let x = 0; x < w; x++){
+    const dx = x + .5 - c, dy = y + .5 - c, qx = Math.abs(dx) - (w / 2 - rr), qy = Math.abs(dy) - (w / 2 - rr);
+    let d, nx, ny;
+    if (qx > 0 && qy > 0){ const l = Math.hypot(qx, qy) || 1; d = rr - l; nx = Math.sign(dx) * qx / l; ny = Math.sign(dy) * qy / l; }
+    else if (qx > qy){ d = rr - qx; nx = Math.sign(dx); ny = 0; }
+    else { d = rr - qy; nx = 0; ny = Math.sign(dy); }
+    const v = d < B ? 1 - Math.max(0, d) / B : 0, disp = M * v * v, k = y * w + x;
+    ddx[k] = Math.round(nx * disp); ddy[k] = Math.round(ny * disp);
+  }
+  return { ddx, ddy };
+}
+function makeTile(bg, i, disp){
+  const w = TW, { ox, oy } = tilePos[i];
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = w;
+  const ctx = cv.getContext('2d'), im = ctx.createImageData(w, w), out = new Uint32Array(im.data.buffer);
+  const { ddx, ddy } = disp, { idx, nx, colBlock, rowBlock, packed } = bg;
+  for (let y = 0; y < w; y++) for (let x = 0; x < w; x++){
+    const k = y * w + x;
+    let sx = ox + x + ddx[k], sy = oy + y + ddy[k];
+    sx = sx < 0 ? 0 : sx > Wd - 1 ? Wd - 1 : sx; sy = sy < 0 ? 0 : sy > Hd - 1 ? Hd - 1 : sy;
+    out[k] = packed[idx[rowBlock[sy] * nx + colBlock[sx]]];
+  }
+  ctx.putImageData(im, 0, 0);
+  return cv;
+}
+
+/* ---------------- 자극 화면 DOM ---------------- */
+const stage = $('#stage'), bgCv = $('#bg'), topbar = $('#topbar'), bottom = $('#bottom');
+stage.style.width = W0 + 'px'; stage.style.height = H0 + 'px';
+bgCv.width = Wd; bgCv.height = Hd; bgCv.style.width = W0 + 'px'; bgCv.style.height = H0 + 'px';
+const bgCtx = bgCv.getContext('2d');
+topbar.style.height = TOP_H + 'px'; bottom.style.height = BOTTOM_H + 'px';
+const tiles = [];
+for (let i = 0; i < 16; i++){
+  const el = document.createElement('div'); el.className = 'gl'; el.dataset.i = i;
+  el.style.left = (tilePos[i].ox / SX) + 'px'; el.style.top = (tilePos[i].oy / SY) + 'px';
+  el.style.width = (TW / SX) + 'px'; el.style.height = (TW / SY) + 'px'; el.style.borderRadius = (0.24 * TW / SX) + 'px';
+  el.innerHTML = '<canvas></canvas><div class="tn"></div><div class="bd"></div><span class="n"></span>';
+  const cv = el.querySelector('canvas'); cv.width = TW; cv.height = TW;
+  el.querySelector('.n').style.fontSize = DIGIT_PT + 'px';
+  stage.insertBefore(el, bottom);
+  tiles.push({ el, cv, ctx: cv.getContext('2d'), tn: el.querySelector('.tn'), n: el.querySelector('.n') });
+}
+
+let BG = null; // { solid, p:[[3],[3]] }
+const bgOf = (cond, img) => cond.bg === 'solid' ? BG.solid : BG.p[cond.j][img - 1];
+
+// spec: { bg, op, rf:(i)=>bool, layout:[16], top:html, bottom:html }
+function prepareStim(s){
+  drawBg(s.bg, bgCtx);
+  for (let i = 0; i < 16; i++){
+    const t = tiles[i], on = !!s.rf(i) && !s.bg.solid;
+    t.cv.style.visibility = on ? 'visible' : 'hidden';
+    if (on){ t.ctx.clearRect(0, 0, TW, TW); t.ctx.drawImage(s.bg.tiles[i], 0, 0); }
+    t.tn.style.background = 'rgba(' + GLASS.join(',') + ',' + s.op + ')';
+    t.n.textContent = s.layout[i];
+  }
+  topbar.innerHTML = s.top; bottom.innerHTML = s.bottom;
+}
+
+/* ---------------- 실험 계획 (참가자 ID 시드로 재현) ---------------- */
+function makePlan(pid){
+  const r = rngFor(pid), ids = CONDS.map(c => c.id);
+  const mk = (cid, img, used) => {
+    const layout = shuffle(Array.from({ length: 16 }, (_, k) => k + 10), r);
+    let u = used[cid] || (used[cid] = []); if (u.length >= 16) u = used[cid] = [];
+    const cand = []; for (let k = 0; k < 16; k++) if (!u.includes(k)) cand.push(k);
+    const cell = cand[Math.floor(r() * cand.length)]; u.push(cell);
+    return { cid, img, layout, cell, target: layout[cell] };
+  };
+  const rimg = cid => CONDS[cid - 1].bg === 'solid' ? 1 : 1 + Math.floor(r() * 3);
+  const usedP = {};
+  const practice = shuffle(ids.slice(), r).slice(0, PRACTICE_N).map(cid => mk(cid, rimg(cid), usedP));
+  let seq;
+  const okRun = a => { let run = 1; for (let i = 1; i < a.length; i++){ if (a[i] === a[i - 1]){ if (++run > 3) return false; } else run = 1; } return true; };
+  const pool = []; ids.forEach(id => { for (let k = 0; k < TRIALS_PER_CONDITION; k++) pool.push(id); });
+  for (let tries = 0; tries < 10000; tries++){ seq = shuffle(pool.slice(), r); if (okRun(seq)) break; }
+  const occ = {}, usedM = {};
+  const main = seq.map(cid => {
+    const k = occ[cid] = (occ[cid] || 0); occ[cid]++;
+    const img = CONDS[cid - 1].bg === 'solid' ? 1 : (k < 3 ? k + 1 : 1 + Math.floor(r() * 3));
+    return mk(cid, img, usedM);
+  });
+  const ratings = shuffle(ids.slice(), r).map(cid => ({ cid, layout: shuffle(Array.from({ length: 16 }, (_, k) => k + 10), r) }));
+  return { practice, main, ratings };
+}
+
+/* ---------------- 상태·저장 ---------------- */
+let S = null, PLAN = null;
+const save = () => { try { if (S) localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {} };
+const loadSaved = () => { try { const s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); return s && s.pid && s.step && s.step !== 'done' ? s : null; } catch (e) { return null; } };
+const clearSaved = () => { try { localStorage.removeItem(STORE_KEY); } catch (e) {} };
+function genPid(){ const ch = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', a = new Uint8Array(8); (window.crypto || window.msCrypto).getRandomValues(a); return Array.from(a, v => ch[v % ch.length]).join(''); }
+
+const UA = navigator.userAgent;
+const IN_APP = /KAKAOTALK|Instagram|FBAN|FBAV|FB_IAB|Line\/|NAVER\(inapp|DaumApps|Snapchat|Twitter|; wv\)/i.test(UA);
+const IS_KAKAO = /KAKAOTALK/i.test(UA);
+
+/* ---------------- 화면 도우미 ---------------- */
+const ui = $('#ui');
+function show(html, cls){ ui.className = cls || ''; ui.innerHTML = '<div class="in">' + html + '</div>'; ui.style.display = 'block'; ui.scrollTop = 0; }
+function hideUi(){ ui.style.display = 'none'; }
+const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+function ask(title, sub, opts, cb){
+  show('<h2>' + title + '</h2>' + (sub ? '<p class="sub">' + sub + '</p>' : '') + '<div class="opts">' + opts.map((o, i) => '<button class="btn sec" data-i="' + i + '">' + o[0] + '</button>').join('') + '</div>');
+  ui.querySelectorAll('[data-i]').forEach(b => b.onclick = () => cb(opts[+b.dataset.i][1]));
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const YN = [['예', 1], ['아니요', 0]];
+
+/* ---------------- 기기 확인 ---------------- */
+function gate(){
+  const touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+  const short = Math.min(screen.width, screen.height);
+  if (!DEBUG && (!touch || short < 360 || short > 440)){
+    show('<h2>스마트폰으로 다시 열어 주세요</h2><p>이 실험은 스마트폰(화면 폭 360~440pt)에서만 진행할 수 있어요. 지금 기기(화면 ' + screen.width + '×' + screen.height + ')에서는 진행이 어려워요. PC·태블릿이 아닌 스마트폰의 Safari 또는 Chrome에서 이 링크를 열어 주세요.</p>');
+    return false;
+  }
+  if (!DEBUG && IN_APP){
+    show('<h2>Safari 또는 Chrome에서 열어 주세요</h2><p>지금은 앱 안의 브라우저로 열려 있어요. 화면이 다르게 보일 수 있어서, Safari(아이폰) 또는 Chrome(안드로이드)에서 열어야 해요.</p>'
+      + (IS_KAKAO ? '<p class="sub">카카오톡: 아래 버튼을 누르거나, 화면 오른쪽 아래(또는 위) 메뉴(⋮ / 공유 아이콘)에서 “다른 브라우저로 열기”를 눌러 주세요.</p><a class="btn" style="text-align:center;text-decoration:none" href="kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href) + '">외부 브라우저로 열기</a>'
+        : '<p class="sub">화면의 메뉴(⋮ / 공유 아이콘)에서 “다른 브라우저로 열기” 또는 “Safari에서 열기”를 눌러 주세요.</p>')
+      + '<button class="btn sec" id="cp">주소 복사</button><p class="sub" id="cpm"></p>');
+    on('cp', async () => { const ok = await copyText(location.href); $('#cpm').textContent = ok ? '주소를 복사했어요. Safari/Chrome 주소창에 붙여넣어 주세요.' : '복사에 실패했어요. 주소창의 주소를 길게 눌러 복사해 주세요.'; });
+    return false;
+  }
+  if (!DEBUG && (W0 < BOARD_W + 16 || H0 < TOP_H + BOARD_H + BOTTOM_H + 16)){
+    show('<h2>화면이 조금 작아요</h2><p>실험 화면이 한 번에 들어가지 않아요. 브라우저 주소창·탭바가 작아지도록 하거나(전체 화면 보기), 글자 크기·화면 확대 설정을 기본으로 한 뒤 다시 열어 주세요. (현재 ' + W0 + '×' + H0 + ', 필요 ' + (BOARD_W + 16) + '×' + (TOP_H + BOARD_H + BOTTOM_H + 16) + ')</p><button class="btn" id="rl">다시 확인</button>');
+    on('rl', () => location.reload());
+    return false;
+  }
+  return true;
+}
+async function copyText(t){
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
+  try { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;left:0;top:0;opacity:0'; document.body.appendChild(ta); ta.focus(); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; }
+}
+
+/* ---------------- 로딩 (배경 7장 + 굴절 6×16) ---------------- */
+async function loadAll(){
+  show('<h2>실험 화면을 준비하고 있어요</h2><p class="sub">잠시만 기다려 주세요 (10초 이내)</p><div class="prog"><i id="pg"></i></div><p class="sub" id="pgt">0%</p>');
+  await sleep(30);
+  const tStart = performance.now();
+  const total = 1 + 6 + 96; let done = 0;
+  const tick = async () => { done++; $('#pg').style.width = (done / total * 100) + '%'; $('#pgt').textContent = Math.round(done / total * 100) + '%'; };
+  BG = { solid: makeSolidBg(), p: [[], []] };
+  const disp = computeDisp(TW); await tick();
+  for (let j = 0; j < 2; j++) for (let i = 0; i < 3; i++){ BG.p[j][i] = makePatternBg(j, i); await tick(); await sleep(0); }
+  for (let j = 0; j < 2; j++) for (let i = 0; i < 3; i++){
+    const bg = BG.p[j][i]; bg.tiles = [];
+    for (let t = 0; t < 16; t++){ bg.tiles.push(makeTile(bg, t, disp)); await tick(); if (t % 8 === 7) await sleep(0); }
+  }
+  window.__lgLoadMs = performance.now() - tStart;
+}
+
+/* ---------------- 흐름 ---------------- */
+function boot(){
+  if (!gate()) return;
+  loadAll().then(() => {
+    const sv = DEBUG ? null : loadSaved();
+    if (sv){
+      show('<h2>이어서 할까요?</h2><p>이전에 하던 실험이 남아 있어요. 이어서 진행하면 처음부터 다시 하지 않아도 돼요.</p><div class="opts"><button class="btn" id="rs">이어서 하기</button><button class="btn sec" id="ns">처음부터 다시</button></div>');
+      on('rs', () => { S = sv; PLAN = makePlan(S.pid); go(S.step); });
+      on('ns', () => { clearSaved(); go('consent'); });
+    } else go('consent');
+  });
+}
+
+function go(step){
+  if (S){ S.step = step; save(); }
+  ({ consent: stepConsent, profile: () => stepProfile(), env: stepEnv, task: stepTask, pintro: stepPIntro, practice: () => ready('practice', S.pi),
+     mintro: stepMIntro, main: () => ready('main', S.mi), break: stepBreak, rintro: stepRIntro, rating: renderRating, final: stepFinal, end: stepEnd })[step]();
+}
+
+function stepConsent(){
+  show('<h1>리퀴드 글래스 가독성 실험</h1>'
+    + '<p>투명한 유리 위의 숫자를 얼마나 빠르고 정확하게 찾을 수 있는지 알아보는 연구예요.</p>'
+    + '<ul><li>소요 시간: 약 13분</li><li>하는 일: 4×4 판에서 숫자를 찾아 누르기</li><li>수집 정보: 숫자를 누른 시간·정답 여부, 화면 크기·기기 정보, 간단한 설문 답. <b>이름 등 개인정보는 수집하지 않아요.</b></li><li>언제든 브라우저를 닫아 중단할 수 있어요.</li></ul>'
+    + '<div class="opts"><button class="btn" id="ok">동의하고 시작</button><button class="btn sec" id="no">동의하지 않아요</button></div>');
+  on('no', () => show('<h2>참여하지 않기로 하셨어요</h2><p>괜찮아요. 이 창을 닫아 주세요.</p>'));
+  on('ok', () => {
+    S = { pid: window.__LG_PID || genPid(), test: DEBUG ? 1 : 0, step: 'profile', pq: 0, pi: 0, mi: 0, ri: 0, rq: 0, tmpLeg: null, profile: {}, env: {}, trials: [], ratings: [], tcount: 0,
+      tSent: 0, rSent: 0, startedAt: new Date().toISOString(), endedAt: '', eye: '', distracted: '', fails: 0 };
+    PLAN = makePlan(S.pid); go('profile');
+  });
+}
+function stepProfile(){
+  const q = S.pq, P = S.profile, nx = () => { S.pq++; save(); stepProfile(); };
+  if (q === 0) return ask('평소 쓰는 스마트폰은 무엇인가요?', '', [['아이폰', 'iPhone'], ['안드로이드', 'Android']], v => { P.phone = v; nx(); });
+  if (q === 1) return ask('리퀴드 글래스를 써 본 적이 있나요?', 'iOS 26 이상의 투명한 메뉴·버튼 디자인이에요.', YN, v => { P.lg = v; nx(); });
+  if (q === 2) return ask('안경이나 렌즈로 시력을 교정하나요?', '', YN, v => { P.corr = v; nx(); });
+  if (q === 3) return ask('교정한 상태에서 시력은 정상인가요?', '안경·렌즈를 쓴다면 쓴 채로, 쓰지 않는다면 맨눈으로 생각해 주세요.', YN, v => { P.normal = v; nx(); });
+  if (q === 4) return ask('지금 어디에 계신가요?', '', [['실내', '실내'], ['실외', '실외']], v => { P.loc = v; go('env'); });
+}
+function stepEnv(){
+  const items = [['env_brightness', '화면 밝기를 최대로 올렸어요'], ['env_nightshift', '야간 모드(Night Shift)·블루라이트 필터를 껐어요'], ['env_quiet_posture', '폰을 평소처럼 들고, 조용한 곳에 있어요'], ['env_dnd', '방해금지 모드를 켰어요']];
+  show('<h2>화면 환경을 맞춰 주세요</h2><p class="sub">저전력 모드·다크 모드는 상관없어요.</p>' + items.map(([k, t]) => '<label class="chk"><input type="checkbox" data-k="' + k + '"><span>' + t + '</span></label>').join('') + '<button class="btn" id="nx" disabled>다음</button>');
+  const boxes = [...ui.querySelectorAll('input')], upd = () => { $('#nx').disabled = !boxes.every(b => b.checked); };
+  boxes.forEach(b => b.onchange = upd);
+  on('nx', () => { boxes.forEach(b => S.env[b.dataset.k] = b.checked ? 1 : 0); go('task'); });
+}
+function stepTask(){
+  show('<h2>어떤 실험인가요?</h2><p>화면 위쪽에 나오는 숫자를 4×4 판에서 찾아 <b>최대한 빠르고 정확하게</b> 눌러 주세요.</p><p>잘 안 보이는 화면도 있어요. 정말 안 보이면 아래의 <b>‘안 보여요’</b>를 누르세요.</p><button class="btn" id="nx">다음</button>');
+  on('nx', () => go('pintro'));
+}
+function stepPIntro(){
+  show('<h2>먼저 연습 ' + PLAN.practice.length + '번</h2><p>연습에서는 맞았는지 바로 알려 드려요. 본 실험에서는 알려 드리지 않아요.</p><button class="btn" id="nx">연습 시작</button>');
+  on('nx', () => go('practice'));
+}
+function stepMIntro(){
+  const n = PLAN.main.length;
+  show('<h2>이제 본 실험이에요</h2><p>총 ' + n + '번이에요. 중간에 ' + (Math.floor((n - 1) / BREAK_EVERY)) + '번 쉬어 갈 수 있어요. 한 번 시작하면 끝까지 손가락을 떼지 말고 화면에 집중해 주세요.</p><button class="btn" id="nx">본 실험 시작</button>');
+  on('nx', () => go('main'));
+}
+function stepBreak(){
+  const n = PLAN.main.length, k = S.mi / BREAK_EVERY, tot = Math.ceil(n / BREAK_EVERY);
+  show('<h2>' + k + ' / ' + tot + ' 끝났어요</h2><p>잠시 쉬었다가 준비되면 눌러 주세요.</p><button class="btn" id="nx">계속하기</button>');
+  on('nx', () => go('main'));
+}
+
+/* ---------------- 한 시행 ---------------- */
+let stimActive = false, cur = null;
+function trialSpec(t){
+  const c = CONDS[t.cid - 1];
+  return { bg: bgOf(c, t.img), op: c.op, rf: () => c.rf === 1, layout: t.layout,
+    top: '<span class="lbl">찾을 숫자</span><span class="tg">' + t.target + '</span>', bottom: '<button class="cs" id="cs">안 보여요</button>' };
+}
+function ready(kind, i, note){
+  const list = PLAN[kind];
+  if (i >= list.length) return go(kind === 'practice' ? 'mintro' : 'rintro');
+  const t = list[i];
+  prepareStim(trialSpec(t));
+  const cnt = kind === 'practice' ? '연습 ' + (i + 1) + ' / ' + list.length : (i + 1) + ' / ' + list.length;
+  show((note ? '<div class="warn">' + note + '</div>' : '') + '<div class="big"><b>' + t.target + '</b>을 누르세요</div><button class="btn" id="st" style="background:#1c1c1e">시작</button><div class="cnt">' + cnt + '</div>', 'ready');
+  on('st', () => startTrial(kind, i, t));
+}
+function startTrial(kind, i, t){
+  hideUi(); stimActive = true;
+  cur = { kind, i, t, t0: null, timer: null, ts: new Date().toISOString() };
+  const c = cur;
+  requestAnimationFrame(ts => { if (cur !== c || !stimActive) return; c.t0 = ts; c.timer = setTimeout(() => endTrial({ timeout: 1 }), Math.max(0, TIMEOUT_MS - (performance.now() - ts))); });
+}
+stage.addEventListener('pointerdown', e => {
+  if (!stimActive || !cur || cur.t0 === null || e.timeStamp < cur.t0) return;
+  const tile = e.target.closest('.gl'), cs = e.target.closest('#cs');
+  if (tile) endTrial({ tapped: +tile.dataset.i, rt: e.timeStamp - cur.t0 });
+  else if (cs) endTrial({ cant: 1, rt: e.timeStamp - cur.t0 });
+});
+function endTrial(res){
+  if (!stimActive) return; stimActive = false; clearTimeout(cur.timer);
+  const { kind, i, t } = cur, c = CONDS[t.cid - 1];
+  const tapped = res.tapped !== undefined ? t.layout[res.tapped] : '';
+  const row = {
+    participant_id: S.pid, trial_index: ++S.tcount, practice: kind === 'practice' ? 1 : 0, condition_id: c.id, main_condition: c.main,
+    opacity: fmtOp(c.op), refraction: c.rf === null ? 'NA' : c.rf, background: c.bg, bg_image: t.img,
+    target: t.target, target_row: Math.floor(t.cell / 4), target_col: t.cell % 4, tapped,
+    correct: res.tapped !== undefined && tapped === t.target ? 1 : 0, cant_see: res.cant ? 1 : 0, timeout: res.timeout ? 1 : 0, interrupted: res.interrupted ? 1 : 0,
+    rt_ms: res.rt !== undefined ? Math.round(res.rt * 10) / 10 : '', layout: t.layout.join(' '), timestamp: cur.ts, test: S.test
+  };
+  S.trials.push(row); save();
+  if (res.interrupted) return ready(kind, i, '화면이 바뀌어서 이 시행은 다시 할게요.');
+  if (kind === 'practice'){
+    let msg, color;
+    if (row.correct){ msg = '✓ 정답'; color = '#1f8f3a'; } else if (row.cant_see){ msg = '안 보여요'; color = '#6c6c70'; } else if (row.timeout){ msg = '시간 초과'; color = '#6c6c70'; } else { msg = '✕ 오답'; color = '#c0392b'; }
+    show('<div class="fb" style="color:' + color + '">' + msg + '</div>');
+    S.pi++; save(); setTimeout(() => go('practice'), 800); return;
+  }
+  S.mi++; save();
+  if (S.mi >= PLAN.main.length){ sendQuiet(); return go('rintro'); }
+  if (S.mi % BREAK_EVERY === 0){ sendQuiet(); return go('break'); }
+  go('main');
+}
+// 이탈·가로 화면 감지
+function interrupt(){ if (stimActive) endTrial({ interrupted: 1 }); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) interrupt(); });
+window.addEventListener('pagehide', interrupt);
+function checkOrientation(){ const ls = !DEBUG && innerWidth > innerHeight; $('#land').style.display = ls ? 'flex' : 'none'; if (ls) interrupt(); }
+window.addEventListener('resize', checkOrientation); window.addEventListener('orientationchange', checkOrientation);
+
+/* ---------------- 주관 평가 ---------------- */
+function stepRIntro(){
+  show('<h2>마지막 단계예요</h2><p>' + PLAN.ratings.length + '가지 화면을 하나씩 보여 드려요. 보이는 대로 점수를 눌러 주세요. (약 3분)</p><button class="btn" id="nx">시작</button>');
+  on('nx', () => { S.ri = 0; S.rq = 0; go('rating'); });
+}
+function renderRating(){
+  if (S.ri >= PLAN.ratings.length) return go('final');
+  const r = PLAN.ratings[S.ri], c = CONDS[r.cid - 1], q = S.rq;
+  const scale = (txt, n, lo, hi) => '<div class="rq">' + txt + '</div><div class="sc">' + Array.from({ length: n }, (_, k) => '<button data-v="' + (k + 1) + '">' + (k + 1) + '</button>').join('') + '</div><div class="ends"><span>' + lo + '</span><span>' + hi + '</span></div>';
+  prepareStim({ bg: bgOf(c, 1), op: c.op, rf: () => c.rf === 1, layout: r.layout,
+    top: '<span class="lbl">화면 평가 ' + (S.ri + 1) + ' / ' + PLAN.ratings.length + '</span>',
+    bottom: q === 0 ? scale('숫자가 얼마나 잘 읽히나요?', 7, '1 매우 안 읽힘', '7 매우 잘 읽힘') : scale('이 디자인이 얼마나 보기 좋은가요?', 7, '1 전혀', '7 매우') });
+  hideUi();
+  let locked = false;
+  bottom.querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
+    if (locked) return; locked = true; const v = +b.dataset.v;
+    if (q === 0){ S.tmpLeg = v; S.rq = 1; save(); renderRating(); }
+    else {
+      S.ratings.push({ participant_id: S.pid, condition_id: c.id, main_condition: c.main, opacity: fmtOp(c.op), refraction: c.rf === null ? 'NA' : c.rf, background: c.bg, legibility: S.tmpLeg, aesthetics: v, test: S.test });
+      S.ri++; S.rq = 0; S.tmpLeg = null; save(); renderRating();
+    }
+  });
+}
+function stepFinal(){
+  show('<h2>실험 중 눈이 얼마나 피곤했나요?</h2><div class="scale">' + [1, 2, 3, 4, 5].map(v => '<button class="btn sec" data-v="' + v + '">' + v + '</button>').join('') + '</div><div style="display:flex;justify-content:space-between;font-size:13px;color:#6c6c70"><span>1 전혀</span><span>5 매우</span></div>');
+  ui.querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
+    S.eye = +b.dataset.v; save();
+    ask('실험 중 다른 일을 하거나 방해받았나요?', '알림, 전화, 주변 소음 등 무엇이든요. 솔직하게 답해 주세요.', YN, v => { S.distracted = v; save(); go('end'); });
+  });
+}
+
+/* ---------------- 전송 ---------------- */
+function pRow(){
+  const p = S.profile, e = S.env;
+  return { participant_id: S.pid, start_time: S.startedAt, end_time: S.endedAt, total_duration_s: S.endedAt ? Math.round((Date.parse(S.endedAt) - Date.parse(S.startedAt)) / 1000) : '',
+    phone_type: p.phone ?? '', lg_experience: p.lg ?? '', vision_corrected: p.corr ?? '', vision_normal: p.normal ?? '', location: p.loc ?? '',
+    env_brightness: e.env_brightness ?? '', env_nightshift: e.env_nightshift ?? '', env_quiet_posture: e.env_quiet_posture ?? '', env_dnd: e.env_dnd ?? '',
+    screen_w: screen.width, screen_h: screen.height, dpr: DPR, user_agent: UA, in_app_browser: IN_APP ? 1 : 0, eye_fatigue: S.eye, distracted: S.distracted,
+    completed: S.endedAt ? 1 : 0, test: S.test };
+}
+async function post(payload){
+  if (!APPS_SCRIPT_URL) throw new Error('APPS_SCRIPT_URL이 비어 있어요');
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 20000);
+  try {
+    const r = await fetch(APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload), signal: ctl.signal });
+    return await r.json();
+  } finally { clearTimeout(to); }
+}
+let sending = false;
+async function sendNow(){
+  while (sending) await sleep(150);
+  sending = true;
+  try {
+    const nt = S.trials.length, nr = S.ratings.length;
+    const res = await post({ participant: pRow(), trials: S.trials.slice(S.tSent), ratings: S.ratings.slice(S.rSent) });
+    if (res && res.ok){ S.tSent = nt; S.rSent = nr; save(); return true; }
+    return false;
+  } catch (e) { return false; } finally { sending = false; }
+}
+function sendQuiet(){ sendNow(); }
+function stepEnd(){
+  if (!S.endedAt){ S.endedAt = new Date().toISOString(); save(); }
+  show('<h2>결과를 저장하고 있어요…</h2><p class="sub">이 화면을 닫지 말고 잠시 기다려 주세요.</p>');
+  sendNow().then(ok => {
+    if (ok){ S.step = 'done'; clearSaved(); show('<h2>결과가 저장되었어요</h2><p>참여해 주셔서 감사합니다. 이제 이 창을 닫으셔도 돼요.</p>'); return; }
+    S.fails++; save();
+    show('<h2>저장에 실패했어요</h2><p>인터넷 연결을 확인한 뒤 다시 보내 주세요.</p><button class="btn" id="rt">다시 보내기</button>'
+      + (S.fails >= 3 ? '<p>계속 안 되면 아래 버튼으로 결과를 복사해서 보내 주세요.</p><button class="btn sec" id="cpr">결과 복사</button><p class="sub" id="cpm"></p><p class="sub">' + CONTACT_TEXT + '</p>' : ''));
+    on('rt', stepEnd);
+    on('cpr', async () => { const ok2 = await copyText(JSON.stringify({ participant: pRow(), trials: S.trials, ratings: S.ratings })); $('#cpm').textContent = ok2 ? '복사했어요. 위 연락처로 붙여 넣어 보내 주세요.' : '복사에 실패했어요. 연락처로 문의해 주세요.'; });
+  });
+}
+
+/* ---------------- 디버그 ---------------- */
+function initDebug(){
+  const btn = $('#dbgBtn'), pn = $('#dbg'); btn.style.display = 'block';
+  const d = { g: 2, img: 0, op: .5, rf: 1, cmp: 0 }; let layout = shuffle(Array.from({ length: 16 }, (_, k) => k + 10), Math.random);
+  const bt = (attr, val, txt) => '<button data-' + attr + '="' + val + '">' + txt + '</button>';
+  pn.innerHTML = '<div class="bar"><span>배경</span>' + bt('g', 0, '단색') + bt('g', 1, '중복잡(40pt)') + bt('g', 2, '고복잡(10pt)') + '</div>'
+    + '<div class="bar"><span>배경 이미지</span>' + bt('img', 0, '1') + bt('img', 1, '2') + bt('img', 2, '3') + '</div>'
+    + '<div class="bar"><span>불투명도</span>' + bt('op', .5, '50%') + bt('op', .25, '25%') + bt('op', .1, '10%') + '</div>'
+    + '<div class="bar"><span>굴절</span>' + bt('rf', 1, '있음') + bt('rf', 0, '없음') + bt('cmp', 1, '좌우 비교(왼 2열 없음 / 오른 2열 있음)') + bt('cmp', 0, '비교 끄기') + '</div>'
+    + '<div class="bar"><span>기타</span><button id="dShuf">숫자 섞기</button><button id="dUi">안내 화면 토글</button><button id="dSend">전송 테스트</button></div>'
+    + '<div class="st" id="dSt"></div><div class="st" id="dMsg"></div>';
+  const sync = () => pn.querySelectorAll('[data-g],[data-img],[data-op],[data-rf],[data-cmp]').forEach(b => { const a = Object.keys(b.dataset)[0]; b.classList.toggle('on', +b.dataset[a] === +d[a]); });
+  const apply = () => {
+    if (!BG) return; const bg = d.g === 0 ? BG.solid : BG.p[d.g - 1][d.img], st = measure(bg);
+    prepareStim({ bg, op: d.op, rf: i => d.cmp ? i % 4 >= 2 : d.rf, layout, top: '<span class="lbl">디버그 미리보기</span>', bottom: '<button class="cs">안 보여요</button>' });
+    $('#dSt').innerHTML = ['단색', '중복잡 (40pt)', '고복잡 (10pt)'][d.g] + (d.g ? ' · 이미지 ' + (d.img + 1) : '') + '<br>평균 RGB ' + st.rgb.map(v => v.toFixed(1)).join(', ') + ' · RMS 대비 ' + st.rms.toFixed(3) + ' · 흰 글씨 평균 대비 ' + st.whiteContrast.toFixed(2) + ':1<br>해상도 ' + Wd + '×' + Hd + ' (DPR ' + DPR + ')';
+    sync();
+  };
+  pn.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const a = Object.keys(b.dataset)[0]; if (a){ d[a] = +b.dataset[a]; hideUi(); apply(); } });
+  $('#dShuf').onclick = () => { layout = shuffle(layout.slice(), Math.random); hideUi(); apply(); };
+  $('#dUi').onclick = () => { ui.style.display = ui.style.display === 'none' ? 'block' : 'none'; };
+  $('#dSend').onclick = async () => {
+    const pid = 'TEST' + genPid().slice(0, 4);
+    const row = { participant_id: pid, trial_index: 1, practice: 1, condition_id: 0, main_condition: 0, opacity: '0.50', refraction: 0, background: 'test', bg_image: 1, target: 10, target_row: 0, target_col: 0, tapped: 10, correct: 1, cant_see: 0, timeout: 0, interrupted: 0, rt_ms: 123.4, layout: 'test', timestamp: new Date().toISOString(), test: 1 };
+    $('#dMsg').textContent = '전송 중…';
+    try { const r = await post({ participant: { participant_id: pid, test: 1 }, trials: [row], ratings: [] }); $('#dMsg').textContent = '응답: ' + JSON.stringify(r); } catch (e) { $('#dMsg').textContent = '실패: ' + e.message; }
+  };
+  btn.onclick = () => { const o = pn.style.display === 'block'; pn.style.display = o ? 'none' : 'block'; if (!o && BG) apply(); };
+  window.__lgDebugApply = apply;
+}
+
+/* ---------------- 유령 클릭 방지 ----------------
+   타일을 누르면 pointerdown에서 시행이 끝나고 곧바로 안내 화면이 뜬다. 그 터치에서 이어지는 click이
+   새로 뜬 [시작] 버튼에 떨어져 다음 시행이 저절로 시작되는 것을 막는다(누른 곳과 click 받은 곳의 화면 층이 다르면 무시). */
+let pdTarget = null;
+const layerOf = el => el && el.closest ? el.closest('#ui, #stage, #dbg, #land, #dbgBtn') : null;
+document.addEventListener('pointerdown', e => { pdTarget = e.target; }, true);
+document.addEventListener('click', e => {
+  if (!pdTarget) return;
+  if (!pdTarget.isConnected || layerOf(pdTarget) !== layerOf(e.target)){ e.stopPropagation(); e.preventDefault(); }
+  pdTarget = null;
+}, true);
+
+/* ---------------- 확대·스크롤 방지 ---------------- */
+['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault()));
+document.addEventListener('touchmove', e => { if (!e.target.closest || !e.target.closest('#ui, #dbg')) e.preventDefault(); }, { passive: false });
+document.addEventListener('dblclick', e => e.preventDefault());
+document.addEventListener('contextmenu', e => e.preventDefault());
+
+/* 점검·테스트용 훅 */
+window.__lg = { get S(){ return S; }, get PLAN(){ return PLAN; }, get BG(){ return BG; }, CONDS, measure, makePlan, tilePos, TW, Wd, Hd, DPR, drawBg };
+
+if (DEBUG) initDebug();
+checkOrientation();
+boot();
+</script>
+</body>
+</html>
