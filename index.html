@@ -277,12 +277,31 @@ function prepareStim(s){
 /* ---------------- 실험 계획 (참가자 ID 시드로 재현) ---------------- */
 function makePlan(pid){
   const r = rngFor(pid), ids = CONDS.map(c => c.id);
-  const mk = (cid, img, used) => {
+  const mk = (cid, img, used, forcedCell) => {
     const layout = shuffle(Array.from({ length: 16 }, (_, k) => k + 10), r);
-    let u = used[cid] || (used[cid] = []); if (u.length >= 16) u = used[cid] = [];
-    const cand = []; for (let k = 0; k < 16; k++) if (!u.includes(k)) cand.push(k);
-    const cell = cand[Math.floor(r() * cand.length)]; u.push(cell);
+    let cell = forcedCell;
+    if (cell === undefined){
+      let u = used[cid] || (used[cid] = []); if (u.length >= 16) u = used[cid] = [];
+      const cand = []; for (let k = 0; k < 16; k++) if (!u.includes(k)) cand.push(k);
+      cell = cand[Math.floor(r() * cand.length)]; u.push(cell);
+    }
     return { cid, img, layout, cell, target: layout[cell] };
+  };
+  // 본 실험 목표 위치 균형: 한 조건의 4회 묶음마다 목표가 1~4째 줄에 하나씩, 1~4째 칸에도 하나씩 오게 한다
+  // (4×4 순열 배치). 4회를 넘으면 앞 묶음과 겹치지 않는 새 배치를 쓰고, 묶음 안 순서는 무작위.
+  const balancedCells = n => {
+    const out = [], usedCells = new Set();
+    for (let b = 0; b * 4 < n; b++){
+      let cells;
+      for (let tries = 0; tries < 1000; tries++){
+        const perm = shuffle([0, 1, 2, 3], r);
+        cells = perm.map((c, row) => row * 4 + c);
+        if (usedCells.size >= 16 || cells.every(k => !usedCells.has(k))) break;
+      }
+      cells.forEach(k => usedCells.add(k));
+      out.push(...shuffle(cells, r));
+    }
+    return out.slice(0, n);
   };
   const rimg = cid => CONDS[cid - 1].bg === 'solid' ? 1 : 1 + Math.floor(r() * 3);
   const usedP = {};
@@ -291,11 +310,12 @@ function makePlan(pid){
   const okRun = a => { let run = 1; for (let i = 1; i < a.length; i++){ if (a[i] === a[i - 1]){ if (++run > 3) return false; } else run = 1; } return true; };
   const pool = []; ids.forEach(id => { for (let k = 0; k < TRIALS_PER_CONDITION; k++) pool.push(id); });
   for (let tries = 0; tries < 10000; tries++){ seq = shuffle(pool.slice(), r); if (okRun(seq)) break; }
-  const occ = {}, usedM = {};
+  const occ = {}, cellPlan = {};
+  ids.forEach(id => { cellPlan[id] = balancedCells(TRIALS_PER_CONDITION); });
   const main = seq.map(cid => {
     const k = occ[cid] = (occ[cid] || 0); occ[cid]++;
     const img = CONDS[cid - 1].bg === 'solid' ? 1 : (k < 3 ? k + 1 : 1 + Math.floor(r() * 3));
-    return mk(cid, img, usedM);
+    return mk(cid, img, null, cellPlan[cid][k]);
   });
   const ratings = shuffle(ids.slice(), r).map(cid => ({ cid, layout: shuffle(Array.from({ length: 16 }, (_, k) => k + 10), r) }));
   return { practice, main, ratings };
