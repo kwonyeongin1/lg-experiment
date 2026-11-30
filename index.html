@@ -114,6 +114,7 @@ const TOP_H = 52, BOTTOM_H = 108;
 const GLASS = [72, 72, 74];      // #48484A
 const PALHEX = ['#e9dcc6','#a9c6de','#d99c8b','#8fb38c','#5f7189','#efe3a6','#b59bc6','#7f8c98'];
 const STORE_KEY = 'lgx_state_v1';
+const VERSION = '11.30-4';      // 고칠 때마다 올림. 첫 화면 아래에 보여서 폰이 최신 버전을 받았는지 확인용
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -412,7 +413,8 @@ function stepConsent(){
   show('<h1>리퀴드 글래스 가독성 실험</h1>'
     + '<p>투명한 유리 위의 숫자를 얼마나 빠르고 정확하게 찾을 수 있는지 알아보는 연구예요.</p>'
     + '<ul><li>소요 시간: 약 8분</li><li>하는 일: 4×4 판에서 숫자를 찾아 누르기</li><li>참여 대상: 리퀴드 글래스(iOS 26 이상의 투명한 디자인)를 써 본 적이 없고, 시력이 정상(교정 시력 포함)인 분. 실내에서 진행해 주세요.</li><li>수집 정보: 숫자를 누른 시간·정답 여부, 화면 크기·기기 정보, 간단한 설문 답. <b>이름 등 개인정보는 수집하지 않아요.</b></li><li>언제든 브라우저를 닫아 중단할 수 있어요.</li></ul>'
-    + '<div class="opts"><button class="btn" id="ok">동의하고 시작</button><button class="btn sec" id="no">동의하지 않아요</button></div>');
+    + '<div class="opts"><button class="btn" id="ok">동의하고 시작</button><button class="btn sec" id="no">동의하지 않아요</button></div>'
+    + '<p class="sub" style="text-align:center;font-size:12px">버전 ' + VERSION + '</p>');
   on('no', () => show('<h2>참여하지 않기로 하셨어요</h2><p>괜찮아요. 이 창을 닫아 주세요.</p>'));
   on('ok', () => {
     S = { pid: window.__LG_PID || genPid(), test: DEBUG ? 1 : 0, step: 'profile', pq: 0, pi: 0, mi: 0, ri: 0, rq: 0, tmpLeg: null, profile: {}, env: {}, trials: [], ratings: [], tcount: 0,
