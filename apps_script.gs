@@ -15,7 +15,7 @@ var HEADERS = {
   ratings: ['participant_id', 'condition_id', 'main_condition', 'opacity', 'refraction', 'background', 'legibility', 'aesthetics', 'test'],
   participants: ['participant_id', 'start_time', 'end_time', 'total_duration_s', 'phone_type', 'lg_experience', 'vision_corrected', 'vision_normal', 'location',
     'env_brightness', 'env_nightshift', 'env_quiet_posture', 'env_dnd', 'screen_w', 'screen_h', 'dpr', 'user_agent', 'in_app_browser',
-    'eye_fatigue', 'distracted', 'completed', 'test', 'last_update']
+    'eye_fatigue', 'distracted', 'completed', 'test', 'last_update', 'mode']
 };
 
 function doPost(e) {
@@ -64,6 +64,9 @@ function sheet_(ss, name) {
     sh = ss.insertSheet(name);
     sh.getRange(1, 1, 1, HEADERS[name].length).setValues([HEADERS[name]]);
     sh.setFrozenRows(1);
+  } else if (sh.getLastColumn() < HEADERS[name].length) {
+    // 나중에 열이 추가된 경우(예: mode) 첫 줄 열 이름을 새 목록으로 맞춤
+    sh.getRange(1, 1, 1, HEADERS[name].length).setValues([HEADERS[name]]);
   }
   return sh;
 }

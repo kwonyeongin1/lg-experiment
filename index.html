@@ -114,11 +114,13 @@ const TOP_H = 52, BOTTOM_H = 108;
 const GLASS = [72, 72, 74];      // #48484A
 const PALHEX = ['#e9dcc6','#a9c6de','#d99c8b','#8fb38c','#5f7189','#efe3a6','#b59bc6','#7f8c98'];
 const STORE_KEY = 'lgx_state_v1';
-const VERSION = '11.30-5';      // 고칠 때마다 올림. 첫 화면 아래에 보여서 폰이 최신 버전을 받았는지 확인용
+const VERSION = '12.01-1';     // 고칠 때마다 올림. 첫 화면 아래에 보여서 폰이 최신 버전을 받았는지 확인용
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
 const DEBUG = params.get('debug') === '1';
+// 대면 실험용: 링크 끝에 ?mode=lab 을 붙이면 participants 시트의 mode 열에 lab 으로 기록(없으면 online)
+const MODE = params.get('mode') === 'lab' ? 'lab' : 'online';
 
 /* ---------------- 조건표 ---------------- */
 const CONDS = [];
@@ -398,7 +400,9 @@ function boot(){
   loadAll().then(() => {
     const sv = DEBUG ? null : loadSaved();
     if (sv){
-      show('<h2>이어서 할까요?</h2><p>이전에 하던 실험이 남아 있어요. 이어서 진행하면 처음부터 다시 하지 않아도 돼요.</p><div class="opts"><button class="btn" id="rs">이어서 하기</button><button class="btn sec" id="ns">처음부터 다시</button></div>');
+      show('<h2>이어서 할까요?</h2>' + (MODE === 'lab'
+        ? '<p>이 폰에 중간에 멈춘 기록이 남아 있어요. <b>새 참가자라면 [처음부터 다시]</b>를 눌러 주세요.</p>'
+        : '<p>이전에 하던 실험이 남아 있어요. 이어서 진행하면 처음부터 다시 하지 않아도 돼요.</p>') + '<div class="opts"><button class="btn" id="rs">이어서 하기</button><button class="btn sec" id="ns">처음부터 다시</button></div>');
       on('rs', () => { S = sv; PLAN = makePlan(S.pid); go(S.step); });
       on('ns', () => { clearSaved(); go('consent'); });
     } else go('consent');
@@ -416,10 +420,10 @@ function stepConsent(){
     + '<p>투명한 유리 위의 숫자를 얼마나 빠르고 정확하게 찾을 수 있는지 알아보는 연구예요.</p>'
     + '<ul><li>소요 시간: 약 8분</li><li>하는 일: 4×4 판에서 숫자를 찾아 누르기</li><li>참여 대상: 리퀴드 글래스(iOS 26 이상의 투명한 디자인)를 써 본 적이 없고, 시력이 정상(교정 시력 포함)인 분. 실내에서 진행해 주세요.</li><li>수집 정보: 숫자를 누른 시간·정답 여부, 화면 크기·기기 정보, 간단한 설문 답. <b>이름 등 개인정보는 수집하지 않아요.</b></li><li>언제든 브라우저를 닫아 중단할 수 있어요.</li></ul>'
     + '<div class="opts"><button class="btn" id="ok">동의하고 시작</button><button class="btn sec" id="no">동의하지 않아요</button></div>'
-    + '<p class="sub" style="text-align:center;font-size:12px">버전 ' + VERSION + '</p>');
+    + '<p class="sub" style="text-align:center;font-size:12px">버전 ' + VERSION + (MODE === 'lab' ? ' · 대면' : '') + '</p>');
   on('no', () => show('<h2>참여하지 않기로 하셨어요</h2><p>괜찮아요. 이 창을 닫아 주세요.</p>'));
   on('ok', () => {
-    S = { pid: window.__LG_PID || genPid(), test: DEBUG ? 1 : 0, step: 'profile', pq: 0, pi: 0, mi: 0, ri: 0, rq: 0, tmpLeg: null, profile: {}, env: {}, trials: [], ratings: [], tcount: 0,
+    S = { pid: window.__LG_PID || genPid(), test: DEBUG ? 1 : 0, mode: MODE, step: 'profile', pq: 0, pi: 0, mi: 0, ri: 0, rq: 0, tmpLeg: null, profile: {}, env: {}, trials: [], ratings: [], tcount: 0,
       tSent: 0, rSent: 0, startedAt: new Date().toISOString(), endedAt: '', eye: '', distracted: '', fails: 0 };
     PLAN = makePlan(S.pid); go('profile');
   });
@@ -564,7 +568,7 @@ function pRow(){
     phone_type: p.phone ?? '', lg_experience: p.lg ?? '', vision_corrected: p.corr ?? '', vision_normal: p.normal ?? '', location: p.loc ?? '',
     env_brightness: e.env_brightness ?? '', env_nightshift: e.env_nightshift ?? '', env_quiet_posture: e.env_quiet_posture ?? '', env_dnd: e.env_dnd ?? '',
     screen_w: screen.width, screen_h: screen.height, dpr: DPR, user_agent: UA, in_app_browser: IN_APP ? 1 : 0, eye_fatigue: S.eye, distracted: S.distracted,
-    completed: S.endedAt ? 1 : 0, test: S.test };
+    completed: S.endedAt ? 1 : 0, test: S.test, mode: S.mode || MODE };
 }
 async function post(payload){
   if (!APPS_SCRIPT_URL) throw new Error('APPS_SCRIPT_URL이 비어 있어요');
@@ -590,7 +594,14 @@ function stepEnd(){
   if (!S.endedAt){ S.endedAt = new Date().toISOString(); save(); }
   show('<h2>결과를 저장하고 있어요…</h2><p class="sub">이 화면을 닫지 말고 잠시 기다려 주세요.</p>');
   sendNow().then(ok => {
-    if (ok){ S.step = 'done'; clearSaved(); show('<h2>결과가 저장되었어요</h2><p>참여해 주셔서 감사합니다. 이제 이 창을 닫으셔도 돼요.</p>'); return; }
+    if (ok){
+      S.step = 'done'; clearSaved();
+      if (MODE === 'lab'){
+        show('<h2>결과가 저장되었어요</h2><p>참여해 주셔서 감사합니다.</p><p class="sub">참가자 ID: <b>' + S.pid + '</b></p><button class="btn" id="nxp">다음 참가자 시작</button>');
+        on('nxp', () => location.reload());
+      } else show('<h2>결과가 저장되었어요</h2><p>참여해 주셔서 감사합니다. 이제 이 창을 닫으셔도 돼요.</p>');
+      return;
+    }
     S.fails++; save();
     show('<h2>저장에 실패했어요</h2><p>인터넷 연결을 확인한 뒤 다시 보내 주세요.</p><button class="btn" id="rt">다시 보내기</button>'
       + (S.fails >= 3 ? '<p>계속 안 되면 아래 버튼으로 결과를 복사해서 보내 주세요.</p><button class="btn sec" id="cpr">결과 복사</button><p class="sub" id="cpm"></p><p class="sub">' + CONTACT_TEXT + '</p>' : ''));
