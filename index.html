@@ -114,7 +114,7 @@ const TOP_H = 52, BOTTOM_H = 108;
 const GLASS = [72, 72, 74];      // #48484A
 const PALHEX = ['#e9dcc6','#a9c6de','#d99c8b','#8fb38c','#5f7189','#efe3a6','#b59bc6','#7f8c98'];
 const STORE_KEY = 'lgx_state_v1';
-const VERSION = '12.02-1';     // 고칠 때마다 올림. 첫 화면 아래에 보여서 폰이 최신 버전을 받았는지 확인용
+const VERSION = '12.02-2';     // 고칠 때마다 올림. 첫 화면 아래에 보여서 폰이 최신 버전을 받았는지 확인용
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -192,20 +192,9 @@ function makePatternBg(j, i){
   const packed = colors.map(c => (255 << 24 | c[2] << 16 | c[1] << 8 | c[0]) >>> 0);
   return { solid: false, j, i, idx, nx, colBlock, rowBlock, colors, packed, rects, tiles: null };
 }
-// 주관 평가(마지막 설문) 전용 배경 사진: 단색 조건 → 1(그라데이션), 중복잡 → 2(단순한 물결), 고복잡 → 3(복잡한 물결)
-const RATE_IMG = { solid: 'rating_bg/1.webp', mid40: 'rating_bg/2.webp', high10: 'rating_bg/3.webp' };
-async function makePhotoBg(src){
-  const img = new Image(); img.src = src; await img.decode();
-  const cv = document.createElement('canvas'); cv.width = Wd; cv.height = Hd;
-  const c = cv.getContext('2d', { willReadFrequently: true });
-  const s = Math.max(Wd / img.naturalWidth, Hd / img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s; // 화면을 꽉 채우게(cover)
-  c.drawImage(img, (Wd - w) / 2, (Hd - h) / 2, w, h);
-  return { solid: false, photo: true, cv, pix: new Uint32Array(c.getImageData(0, 0, Wd, Hd).data.buffer.slice(0)), tiles: null };
-}
 function makeSolidBg(){ return { solid: true, colors: [BASE_RGB.slice()], packed: [(255 << 24 | BASE_RGB[2] << 16 | BASE_RGB[1] << 8 | BASE_RGB[0]) >>> 0] }; }
 
 function drawBg(bg, ctx){
-  if (bg.photo){ ctx.drawImage(bg.cv, 0, 0); return; }
   if (bg.solid){ ctx.fillStyle = 'rgb(' + BASE_RGB.join(',') + ')'; ctx.fillRect(0, 0, Wd, Hd); return; }
   for (let p = 0; p < bg.rects.length; p++){
     const c = bg.colors[p]; ctx.fillStyle = 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')';
@@ -243,12 +232,12 @@ function makeTile(bg, i, disp){
   const w = TW, { ox, oy } = tilePos[i];
   const cv = document.createElement('canvas'); cv.width = w; cv.height = w;
   const ctx = cv.getContext('2d'), im = ctx.createImageData(w, w), out = new Uint32Array(im.data.buffer);
-  const { ddx, ddy } = disp, { idx, nx, colBlock, rowBlock, packed, pix } = bg;
+  const { ddx, ddy } = disp, { idx, nx, colBlock, rowBlock, packed } = bg;
   for (let y = 0; y < w; y++) for (let x = 0; x < w; x++){
     const k = y * w + x;
     let sx = ox + x + ddx[k], sy = oy + y + ddy[k];
     sx = sx < 0 ? 0 : sx > Wd - 1 ? Wd - 1 : sx; sy = sy < 0 ? 0 : sy > Hd - 1 ? Hd - 1 : sy;
-    out[k] = pix ? pix[sy * Wd + sx] : packed[idx[rowBlock[sy] * nx + colBlock[sx]]];
+    out[k] = packed[idx[rowBlock[sy] * nx + colBlock[sx]]];
   }
   ctx.putImageData(im, 0, 0);
   return cv;
@@ -273,7 +262,6 @@ for (let i = 0; i < 16; i++){
 }
 
 let BG = null; // { solid, p:[[3],[3]] }
-let RBG = {};  // 평가용 사진 배경 { solid, mid40, high10 }
 const bgOf = (cond, img) => cond.bg === 'solid' ? BG.solid : BG.p[cond.j][img - 1];
 
 // spec: { bg, op, rf:(i)=>bool, layout:[16], top:html, bottom:html }
@@ -394,7 +382,7 @@ async function loadAll(){
   show('<h2>실험 화면을 준비하고 있어요</h2><p class="sub">잠시만 기다려 주세요 (10초 이내)</p><div class="prog"><i id="pg"></i></div><p class="sub" id="pgt">0%</p>');
   await sleep(30);
   const tStart = performance.now();
-  const total = 1 + 6 + 96 + 3 + 32; let done = 0;
+  const total = 1 + 6 + 96; let done = 0;
   const tick = async () => { done++; $('#pg').style.width = (done / total * 100) + '%'; $('#pgt').textContent = Math.round(done / total * 100) + '%'; };
   BG = { solid: makeSolidBg(), p: [[], []] };
   const disp = computeDisp(TW); await tick();
@@ -402,15 +390,6 @@ async function loadAll(){
   for (let j = 0; j < 2; j++) for (let i = 0; i < 3; i++){
     const bg = BG.p[j][i]; bg.tiles = [];
     for (let t = 0; t < 16; t++){ bg.tiles.push(makeTile(bg, t, disp)); await tick(); if (t % 8 === 7) await sleep(0); }
-  }
-  // 평가용 배경 사진 (못 불러오면 그 배경만 기존 실험 배경으로 대신 씀)
-  RBG = {};
-  for (const k of ['solid', 'mid40', 'high10']){
-    try {
-      const bg = await makePhotoBg(RATE_IMG[k]); await tick();
-      if (k !== 'solid'){ bg.tiles = []; for (let t = 0; t < 16; t++){ bg.tiles.push(makeTile(bg, t, disp)); await tick(); if (t % 8 === 7) await sleep(0); } }
-      RBG[k] = bg;
-    } catch (e) { await tick(); }
   }
   window.__lgLoadMs = performance.now() - tStart;
 }
@@ -561,7 +540,7 @@ function renderRating(){
   if (S.ri >= PLAN.ratings.length) return go('final');
   const r = PLAN.ratings[S.ri], c = CONDS[r.cid - 1], q = S.rq;
   const scale = (txt, n, lo, hi) => '<div class="rq">' + txt + '</div><div class="sc">' + Array.from({ length: n }, (_, k) => '<button data-v="' + (k + 1) + '">' + (k + 1) + '</button>').join('') + '</div><div class="ends"><span>' + lo + '</span><span>' + hi + '</span></div>';
-  prepareStim({ bg: RBG[c.bg] || bgOf(c, 1), op: c.op, rf: () => c.rf === 1, layout: r.layout,
+  prepareStim({ bg: bgOf(c, 1), op: c.op, rf: () => c.rf === 1, layout: r.layout,
     top: '<span class="lbl">화면 평가 ' + (S.ri + 1) + ' / ' + PLAN.ratings.length + '</span>',
     bottom: q === 0 ? scale('숫자가 얼마나 잘 읽히나요?', 7, '1 매우 안 읽힘', '7 매우 잘 읽힘') : scale('배경 말고, 유리 아이콘 디자인이 얼마나 보기 좋은가요?', 7, '1 전혀', '7 매우') });
   hideUi();
